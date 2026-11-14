@@ -1,21 +1,13 @@
 using ArchiSpace3D.Api.Models;
 using ArchiSpace3D.Api.Service;
-using ArchiSpace3D.Api.Util;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ArchiSpace3D.Api.Controllers
 {
-    public class MarcarActualRequest
-    {
-        public int IdProyecto { get; set; }
-    }
-
-    [ApiController]
     [Route("api/[controller]")]
     [Route("api/versionDiseno")]
-    [Authorize]
-    public class versionDiseñoController : ControllerBase
+    public class versionDiseñoController : ArchiControllerBase
     {
         private readonly versionDiseñoServiceImpl _service;
         private readonly proyectoServiceImpl _proyectoService;
@@ -26,23 +18,10 @@ namespace ArchiSpace3D.Api.Controllers
             _proyectoService = proyectoService;
         }
 
-        private async Task<IActionResult?> ValidarPertenenciaProyectoAsync(int idProyecto)
-        {
-            var acceso = await _proyectoService.TieneAccesoAsync(idProyecto, User.GetIdUsuario(), User.GetRol());
-            if (acceso is null) return NotFound($"El proyecto {idProyecto} no existe.");
-            return acceso == false ? Forbid() : null;
-        }
-
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
-            var idUsuario = User.GetIdUsuario();
-            var rol = User.GetRol();
-            var proyectos = string.Equals(rol, "Arquitecto", StringComparison.OrdinalIgnoreCase)
-                ? await _proyectoService.GetByArquitectoAsync(idUsuario)
-                : await _proyectoService.GetByClienteAsync(idUsuario);
-
-            var ids = proyectos.Select(p => p.Idproyecto).ToHashSet();
+            var ids = await ObtenerIdsProyectosUsuarioAsync(_proyectoService);
             var todos = await _service.GetAllAsync();
             return Ok(todos.Where(v => ids.Contains(v.Idproyecto)));
         }
@@ -53,7 +32,7 @@ namespace ArchiSpace3D.Api.Controllers
             var version = await _service.GetByIdAsync(id);
             if (version is null) return NotFound();
 
-            var noPertenece = await ValidarPertenenciaProyectoAsync(version.Idproyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, version.Idproyecto);
             if (noPertenece is not null) return noPertenece;
 
             return Ok(version);
@@ -62,7 +41,7 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpGet("proyecto/{idProyecto}")]
         public async Task<IActionResult> GetByProyecto(int idProyecto)
         {
-            var noPertenece = await ValidarPertenenciaProyectoAsync(idProyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, idProyecto);
             if (noPertenece is not null) return noPertenece;
 
             return Ok(await _service.GetByProyectoAsync(idProyecto));
@@ -71,7 +50,7 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpGet("proyecto/{idProyecto}/actual")]
         public async Task<IActionResult> GetVersionActual(int idProyecto)
         {
-            var noPertenece = await ValidarPertenenciaProyectoAsync(idProyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, idProyecto);
             if (noPertenece is not null) return noPertenece;
 
             var actual = await _service.GetVersionActualAsync(idProyecto);
@@ -82,7 +61,7 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpPost]
         public async Task<IActionResult> Crear([FromBody] Versiondiseno version)
         {
-            var noPertenece = await ValidarPertenenciaProyectoAsync(version.Idproyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, version.Idproyecto);
             if (noPertenece is not null) return noPertenece;
 
             try
@@ -105,7 +84,7 @@ namespace ArchiSpace3D.Api.Controllers
             var existente = await _service.GetByIdAsync(id);
             if (existente is null) return NotFound();
 
-            var noPertenece = await ValidarPertenenciaProyectoAsync(existente.Idproyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, existente.Idproyecto);
             if (noPertenece is not null) return noPertenece;
 
             version.Idproyecto = existente.Idproyecto;
@@ -117,7 +96,7 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpPut("{id}/actual")]
         public async Task<IActionResult> MarcarComoActual(int id, [FromBody] MarcarActualRequest request)
         {
-            var noPertenece = await ValidarPertenenciaProyectoAsync(request.IdProyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, request.IdProyecto);
             if (noPertenece is not null) return noPertenece;
 
             var actualizado = await _service.MarcarComoActualAsync(id, request.IdProyecto);
@@ -131,7 +110,7 @@ namespace ArchiSpace3D.Api.Controllers
             var version = await _service.GetByIdAsync(id);
             if (version is null) return NotFound();
 
-            var noPertenece = await ValidarPertenenciaProyectoAsync(version.Idproyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, version.Idproyecto);
             if (noPertenece is not null) return noPertenece;
 
             var eliminado = await _service.EliminarAsync(id);

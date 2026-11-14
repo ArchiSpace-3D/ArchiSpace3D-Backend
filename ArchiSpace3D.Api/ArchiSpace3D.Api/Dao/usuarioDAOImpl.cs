@@ -1,6 +1,6 @@
 ﻿using ArchiSpace3D.Api.Models;
 
-namespace ArchiSpace3D.Api.Service
+namespace ArchiSpace3D.Api.Dao
 {
     public interface usuarioDAOImpl
     {

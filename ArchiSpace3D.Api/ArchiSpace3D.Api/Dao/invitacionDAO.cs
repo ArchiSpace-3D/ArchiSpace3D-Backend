@@ -31,32 +31,9 @@ namespace ArchiSpace3D.Api.Dao
         {
             if (string.IsNullOrWhiteSpace(codigo)) return null;
             var norm = codigo.Trim().ToUpperInvariant();
-            var inv = await _context.Invitacions
-                .FirstOrDefaultAsync(i => i.Codigo.ToUpper() == norm);
-
-            if (inv != null) return inv;
-
-            // Compatibilidad con salas activadas con código SALA-XXXXXX sin fila en invitacion
-            var proy = await _context.Proyectos
+            return await _context.Invitacions
                 .AsNoTracking()
-                .FirstOrDefaultAsync(p => p.Codigosalaactiva != null && p.Codigosalaactiva.ToUpper() == norm);
-
-            if (proy != null && proy.Idarquitecto.HasValue && proy.Idarquitecto.Value > 0)
-            {
-                var autoInv = new Invitacion
-                {
-                    Idproyecto = proy.Idproyecto,
-                    Idarquitecto = proy.Idarquitecto.Value,
-                    Codigo = proy.Codigosalaactiva!,
-                    Fechacreacion = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified),
-                    Usada = false
-                };
-                _context.Invitacions.Add(autoInv);
-                await _context.SaveChangesAsync();
-                return autoInv;
-            }
-
-            return null;
+                .FirstOrDefaultAsync(i => i.Codigo.ToUpper() == norm);
         }
 
         public async Task<IEnumerable<Invitacion>> GetByProyectoAsync(int idProyecto)
@@ -115,10 +92,7 @@ namespace ArchiSpace3D.Api.Dao
             var existente = await _context.Invitacions
                 .FirstOrDefaultAsync(i => i.Idinvitacion == id);
 
-            if (existente is null)
-            {
-                return false;
-            }
+            if (existente is null) return false;
 
             existente.Usada = true;
             existente.Idclienteusado = idClienteUsado;
@@ -141,10 +115,7 @@ namespace ArchiSpace3D.Api.Dao
             var existente = await _context.Invitacions
                 .FirstOrDefaultAsync(i => i.Idinvitacion == id);
 
-            if (existente is null)
-            {
-                return false;
-            }
+            if (existente is null) return false;
 
             _context.Invitacions.Remove(existente);
             await _context.SaveChangesAsync();

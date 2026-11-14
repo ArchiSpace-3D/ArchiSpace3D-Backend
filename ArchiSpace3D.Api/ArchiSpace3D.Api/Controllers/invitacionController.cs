@@ -1,20 +1,12 @@
 using ArchiSpace3D.Api.Models;
 using ArchiSpace3D.Api.Service;
-using ArchiSpace3D.Api.Util;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ArchiSpace3D.Api.Controllers
 {
-    public class UsarInvitacionRequest
-    {
-        public int IdClienteUsado { get; set; }
-    }
-
-    [ApiController]
     [Route("api/[controller]")]
-    [Authorize]
-    public class invitacionController : ControllerBase
+    public class invitacionController : ArchiControllerBase
     {
         private readonly invitacionServiceImpl _service;
         private readonly proyectoServiceImpl _proyectoService;
@@ -25,20 +17,13 @@ namespace ArchiSpace3D.Api.Controllers
             _proyectoService = proyectoService;
         }
 
-        private async Task<IActionResult?> ValidarPertenenciaProyectoAsync(int idProyecto)
-        {
-            var acceso = await _proyectoService.TieneAccesoAsync(idProyecto, User.GetIdUsuario(), User.GetRol());
-            if (acceso is null) return NotFound($"El proyecto {idProyecto} no existe.");
-            return acceso == false ? Forbid() : null;
-        }
-
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(int id)
         {
             var inv = await _service.GetByIdAsync(id);
             if (inv is null) return NotFound();
 
-            var noPertenece = await ValidarPertenenciaProyectoAsync(inv.Idproyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, inv.Idproyecto);
             if (noPertenece is not null) return noPertenece;
 
             return Ok(inv);
@@ -47,7 +32,7 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpGet("proyecto/{idProyecto}")]
         public async Task<IActionResult> GetByProyecto(int idProyecto)
         {
-            var noPertenece = await ValidarPertenenciaProyectoAsync(idProyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, idProyecto);
             if (noPertenece is not null) return noPertenece;
 
             return Ok(await _service.GetByProyectoAsync(idProyecto));
@@ -56,10 +41,7 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpGet("arquitecto/{idArquitecto}")]
         public async Task<IActionResult> GetByArquitecto(int idArquitecto)
         {
-            var idUsuario = User.GetIdUsuario();
-            var rol = User.GetRol();
-
-            if (!string.Equals(rol, "Arquitecto", StringComparison.OrdinalIgnoreCase) || idArquitecto != idUsuario)
+            if (!EsArquitecto || idArquitecto != IdUsuarioActual)
                 return Forbid();
 
             return Ok(await _service.GetByArquitectoAsync(idArquitecto));
@@ -69,11 +51,11 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpPost]
         public async Task<IActionResult> Crear([FromBody] Invitacion invitacion)
         {
-            var noPertenece = await ValidarPertenenciaProyectoAsync(invitacion.Idproyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, invitacion.Idproyecto);
             if (noPertenece is not null) return noPertenece;
 
             if (invitacion.Idarquitecto <= 0)
-                invitacion.Idarquitecto = User.GetIdUsuario();
+                invitacion.Idarquitecto = IdUsuarioActual;
 
             try
             {
@@ -90,7 +72,7 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpPut("codigo/{codigo}/usar")]
         public async Task<IActionResult> Usar(string codigo, [FromBody] UsarInvitacionRequest? request)
         {
-            var idCliente = User.GetIdUsuario();
+            var idCliente = IdUsuarioActual;
             if (idCliente <= 0 && request != null) idCliente = request.IdClienteUsado;
 
             try
@@ -111,7 +93,7 @@ namespace ArchiSpace3D.Api.Controllers
             var invitacion = await _service.GetByIdAsync(id);
             if (invitacion is null) return NotFound();
 
-            var noPertenece = await ValidarPertenenciaProyectoAsync(invitacion.Idproyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, invitacion.Idproyecto);
             if (noPertenece is not null) return noPertenece;
 
             var eliminado = await _service.EliminarAsync(id);

@@ -1,15 +1,12 @@
 using ArchiSpace3D.Api.Models;
 using ArchiSpace3D.Api.Service;
-using ArchiSpace3D.Api.Util;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ArchiSpace3D.Api.Controllers
 {
-    [ApiController]
     [Route("api/[controller]")]
-    [Authorize]
-    public class notificacionController : ControllerBase
+    public class notificacionController : ArchiControllerBase
     {
         private readonly notificacionServiceImpl _service;
         private readonly proyectoServiceImpl _proyectoService;
@@ -20,23 +17,13 @@ namespace ArchiSpace3D.Api.Controllers
             _proyectoService = proyectoService;
         }
 
-        private async Task<IActionResult?> ValidarPertenenciaProyectoAsync(int idProyecto)
+        private async Task<List<Notificacion>> ObtenerNotificacionesUsuarioAsync()
         {
-            var acceso = await _proyectoService.TieneAccesoAsync(idProyecto, User.GetIdUsuario(), User.GetRol());
-            if (acceso is null) return NotFound($"El proyecto {idProyecto} no existe.");
-            return acceso == false ? Forbid() : null;
-        }
-
-        private async Task<List<Notificacion>> ObtenerNotificacionesUsuarioAsync(int idUsuario, string rol)
-        {
-            var proyectos = string.Equals(rol, "Arquitecto", StringComparison.OrdinalIgnoreCase)
-                ? await _proyectoService.GetByArquitectoAsync(idUsuario)
-                : await _proyectoService.GetByClienteAsync(idUsuario);
-
+            var ids = await ObtenerIdsProyectosUsuarioAsync(_proyectoService);
             var resultado = new List<Notificacion>();
-            foreach (var p in proyectos)
+            foreach (var idProyecto in ids)
             {
-                var lista = await _service.GetByProyectoAsync(p.Idproyecto);
+                var lista = await _service.GetByProyectoAsync(idProyecto);
                 resultado.AddRange(lista);
             }
 
@@ -46,24 +33,20 @@ namespace ArchiSpace3D.Api.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll()
-        {
-            return Ok(await ObtenerNotificacionesUsuarioAsync(User.GetIdUsuario(), User.GetRol()));
-        }
+        public async Task<IActionResult> GetAll() =>
+            Ok(await ObtenerNotificacionesUsuarioAsync());
 
         [HttpGet("mis-notificaciones")]
-        public async Task<IActionResult> GetMisNotificaciones()
-        {
-            return Ok(await ObtenerNotificacionesUsuarioAsync(User.GetIdUsuario(), User.GetRol()));
-        }
+        public async Task<IActionResult> GetMisNotificaciones() =>
+            Ok(await ObtenerNotificacionesUsuarioAsync());
 
         [HttpGet("usuario/{idUsuario}")]
         public async Task<IActionResult> GetByUsuario(int idUsuario)
         {
-            if (idUsuario != User.GetIdUsuario())
+            if (idUsuario != IdUsuarioActual)
                 return Forbid();
 
-            return Ok(await ObtenerNotificacionesUsuarioAsync(idUsuario, User.GetRol()));
+            return Ok(await ObtenerNotificacionesUsuarioAsync());
         }
 
         [HttpGet("{id}")]
@@ -72,7 +55,7 @@ namespace ArchiSpace3D.Api.Controllers
             var notificacion = await _service.GetByIdAsync(id);
             if (notificacion is null) return NotFound();
 
-            var noPertenece = await ValidarPertenenciaProyectoAsync(notificacion.Idproyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, notificacion.Idproyecto);
             if (noPertenece is not null) return noPertenece;
 
             return Ok(notificacion);
@@ -81,7 +64,7 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpGet("proyecto/{idProyecto}")]
         public async Task<IActionResult> GetByProyecto(int idProyecto)
         {
-            var noPertenece = await ValidarPertenenciaProyectoAsync(idProyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, idProyecto);
             if (noPertenece is not null) return noPertenece;
 
             return Ok(await _service.GetByProyectoAsync(idProyecto));
@@ -90,7 +73,7 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpGet("proyecto/{idProyecto}/no-leidas")]
         public async Task<IActionResult> GetNoLeidasByProyecto(int idProyecto)
         {
-            var noPertenece = await ValidarPertenenciaProyectoAsync(idProyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, idProyecto);
             if (noPertenece is not null) return noPertenece;
 
             return Ok(await _service.GetNoLeidasByProyectoAsync(idProyecto));
@@ -100,7 +83,7 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpPost]
         public async Task<IActionResult> Crear([FromBody] Notificacion notificacion)
         {
-            var noPertenece = await ValidarPertenenciaProyectoAsync(notificacion.Idproyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, notificacion.Idproyecto);
             if (noPertenece is not null) return noPertenece;
 
             var creada = await _service.CrearAsync(notificacion);
@@ -113,7 +96,7 @@ namespace ArchiSpace3D.Api.Controllers
             var notificacion = await _service.GetByIdAsync(id);
             if (notificacion is null) return NotFound();
 
-            var noPertenece = await ValidarPertenenciaProyectoAsync(notificacion.Idproyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, notificacion.Idproyecto);
             if (noPertenece is not null) return noPertenece;
 
             var actualizado = await _service.MarcarComoLeidaAsync(id);
@@ -126,7 +109,7 @@ namespace ArchiSpace3D.Api.Controllers
             var notificacion = await _service.GetByIdAsync(id);
             if (notificacion is null) return NotFound();
 
-            var noPertenece = await ValidarPertenenciaProyectoAsync(notificacion.Idproyecto);
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, notificacion.Idproyecto);
             if (noPertenece is not null) return noPertenece;
 
             var eliminado = await _service.EliminarAsync(id);

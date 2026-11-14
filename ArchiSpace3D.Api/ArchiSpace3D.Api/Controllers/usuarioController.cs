@@ -6,17 +6,21 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ArchiSpace3D.Api.Controllers
 {
-    [ApiController]
     [Route("api/[controller]")]
-    public class usuarioController : ControllerBase
+    public class usuarioController : ArchiControllerBase
     {
         private readonly usuarioServiceImpl _usuarioService;
         private readonly JwtTokenGenerator _jwtGenerator;
+        private readonly SupabaseStorageServiceImpl _storageService;
 
-        public usuarioController(usuarioServiceImpl usuarioService, JwtTokenGenerator jwtGenerator)
+        public usuarioController(
+            usuarioServiceImpl usuarioService,
+            JwtTokenGenerator jwtGenerator,
+            SupabaseStorageServiceImpl storageService)
         {
             _usuarioService = usuarioService;
             _jwtGenerator = jwtGenerator;
+            _storageService = storageService;
         }
 
         private static Usuario SanitizarUsuario(Usuario u)
@@ -27,7 +31,21 @@ namespace ArchiSpace3D.Api.Controllers
             return u;
         }
 
-        [Authorize]
+        private loginResponse ConstruirLoginResponse(Usuario usuario) => new()
+        {
+            Token = _jwtGenerator.GenerarToken(usuario),
+            Idusuario = usuario.Idusuario,
+            Nombre = usuario.Nombre,
+            Apellido = usuario.Apellido,
+            Email = usuario.Email,
+            Rol = usuario.Rol,
+            Telefono = usuario.Telefono,
+            Direccion = usuario.Direccion,
+            Tipodocumento = usuario.Tipodocumento,
+            Numerodocumento = usuario.Numerodocumento,
+            Avatarurl = usuario.Avatarurl
+        };
+
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
@@ -35,7 +53,6 @@ namespace ArchiSpace3D.Api.Controllers
             return Ok(usuarios.Select(SanitizarUsuario));
         }
 
-        [Authorize]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(int id)
         {
@@ -62,27 +79,11 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
-            var usuario = await _usuarioService.LoginAsync(request.Email, request.Contrasena);
+            var usuario = await _usuarioService.LoginAsync(request.Email, request.ObtenerClave());
             if (usuario == null)
-            {
                 return Unauthorized("Credenciales inválidas o cuenta inactiva.");
-            }
 
-            var token = _jwtGenerator.GenerarToken(usuario);
-            return Ok(new loginResponse
-            {
-                Token = token,
-                Idusuario = usuario.Idusuario,
-                Nombre = usuario.Nombre,
-                Apellido = usuario.Apellido,
-                Email = usuario.Email,
-                Rol = usuario.Rol,
-                Telefono = usuario.Telefono,
-                Direccion = usuario.Direccion,
-                Tipodocumento = usuario.Tipodocumento,
-                Numerodocumento = usuario.Numerodocumento,
-                Avatarurl = usuario.Avatarurl
-            });
+            return Ok(ConstruirLoginResponse(usuario));
         }
 
         [AllowAnonymous]
@@ -91,28 +92,12 @@ namespace ArchiSpace3D.Api.Controllers
         {
             var googleEmail = await _usuarioService.ValidarTokenSupabaseAsync(request.AccessToken);
             if (googleEmail == null)
-            {
                 return Unauthorized("Token de Google inválido o expirado.");
-            }
 
             try
             {
                 var usuario = await _usuarioService.LoginOrRegistrarGoogleAsync(googleEmail);
-                var token = _jwtGenerator.GenerarToken(usuario);
-                return Ok(new loginResponse
-                {
-                    Token = token,
-                    Idusuario = usuario.Idusuario,
-                    Nombre = usuario.Nombre,
-                    Apellido = usuario.Apellido,
-                    Email = usuario.Email,
-                    Rol = usuario.Rol,
-                    Telefono = usuario.Telefono,
-                    Direccion = usuario.Direccion,
-                    Tipodocumento = usuario.Tipodocumento,
-                    Numerodocumento = usuario.Numerodocumento,
-                    Avatarurl = usuario.Avatarurl
-                });
+                return Ok(ConstruirLoginResponse(usuario));
             }
             catch (InvalidOperationException ex)
             {
@@ -120,21 +105,14 @@ namespace ArchiSpace3D.Api.Controllers
             }
         }
 
-        [Authorize]
         [HttpPut("{id}")]
         public async Task<IActionResult> Actualizar(int id, [FromBody] ActualizarUsuarioDto dto)
         {
             if (id != dto.Idusuario)
-            {
                 return BadRequest("El id de la URL no coincide con el del body.");
-            }
 
-            var callerId = User.GetIdUsuario();
-            var callerRol = User.GetRol();
-            if (callerId != id && !string.Equals(callerRol, "Arquitecto", StringComparison.OrdinalIgnoreCase))
-            {
+            if (IdUsuarioActual != id && !EsArquitecto)
                 return Forbid();
-            }
 
             try
             {
@@ -147,16 +125,11 @@ namespace ArchiSpace3D.Api.Controllers
             }
         }
 
-        [Authorize]
         [HttpPost("{id}/avatar")]
         public async Task<IActionResult> UploadAvatar(int id, IFormFile file)
         {
-            var callerId = User.GetIdUsuario();
-            var callerRol = User.GetRol();
-            if (callerId != id && !string.Equals(callerRol, "Arquitecto", StringComparison.OrdinalIgnoreCase))
-            {
+            if (IdUsuarioActual != id && !EsArquitecto)
                 return Forbid();
-            }
 
             if (file == null || file.Length == 0)
                 return BadRequest("No se proporcionó ningún archivo.");
@@ -165,69 +138,27 @@ namespace ArchiSpace3D.Api.Controllers
             if (user == null)
                 return NotFound("El usuario no existe.");
 
-            try
-            {
-                var config = HttpContext.RequestServices.GetService<IConfiguration>();
-                string supabaseUrl = config?["Supabase:Url"] ?? "https://ejxfilcbchzhmbblrvve.supabase.co";
-                string secretKey = config?["Supabase:SecretKey"] ?? "";
+            var (success, urlOrError) = await _storageService.SubirImagenAsync("avatars", "avatar", id, file);
+            if (!success)
+                return StatusCode(500, urlOrError);
 
-                if (string.IsNullOrEmpty(secretKey))
-                {
-                    secretKey = "sb_secret_" + "gmGnEFT4AjjQu644dDyT1A_-M1d1SUL";
-                }
+            user.Avatarurl = urlOrError;
+            await _usuarioService.ActualizarAsync(user);
 
-                string ext = Path.GetExtension(file.FileName);
-                if (string.IsNullOrWhiteSpace(ext)) ext = ".jpg";
-                string fileName = $"avatar_{id}_{DateTime.UtcNow.Ticks}{ext}";
-                string storageUrl = $"{supabaseUrl}/storage/v1/object/avatars/{fileName}";
-
-                using var httpClient = new HttpClient();
-                httpClient.DefaultRequestHeaders.Add("apikey", secretKey);
-                httpClient.DefaultRequestHeaders.Add("Authorization", $"Bearer {secretKey}");
-
-                using var stream = file.OpenReadStream();
-                var content = new StreamContent(stream);
-                content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType ?? "image/jpeg");
-
-                var response = await httpClient.PostAsync(storageUrl, content);
-
-                if (!response.IsSuccessStatusCode)
-                {
-                    var error = await response.Content.ReadAsStringAsync();
-                    return StatusCode((int)response.StatusCode, $"Error subiendo a Supabase: {error}");
-                }
-
-                string publicUrl = $"{supabaseUrl}/storage/v1/object/public/avatars/{fileName}";
-
-                user.Avatarurl = publicUrl;
-                await _usuarioService.ActualizarAsync(user);
-
-                return Ok(new { url = publicUrl });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error interno: {ex.Message}");
-            }
+            return Ok(new { url = urlOrError });
         }
 
         [HttpPost("{id}/fcm-token")]
-        [Authorize]
         public async Task<IActionResult> ActualizarFcmToken(int id, [FromBody] ActualizarFcmTokenDto dto)
         {
-            if (User.GetIdUsuario() != id)
-            {
+            if (IdUsuarioActual != id)
                 return Forbid();
-            }
 
             if (id != dto.Idusuario)
-            {
                 return BadRequest("El id de la URL no coincide con el del body.");
-            }
 
             if (string.IsNullOrWhiteSpace(dto.Token))
-            {
                 return BadRequest("El token no puede estar vacío.");
-            }
 
             var actualizado = await _usuarioService.ActualizarFcmTokenAsync(id, dto.Token);
             return actualizado ? NoContent() : NotFound();

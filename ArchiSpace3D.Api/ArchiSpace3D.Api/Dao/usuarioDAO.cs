@@ -1,7 +1,5 @@
-using ArchiSpace3D.Api.Dao;
 using ArchiSpace3D.Api.Data;
 using ArchiSpace3D.Api.Models;
-using ArchiSpace3D.Api.Service;
 using Microsoft.EntityFrameworkCore;
 
 namespace ArchiSpace3D.Api.Dao
@@ -31,7 +29,6 @@ namespace ArchiSpace3D.Api.Dao
 
         public async Task<Usuario?> GetByEmailAsync(string email)
         {
-
             return await _context.Usuarios
                 .FirstOrDefaultAsync(u => u.Email == email);
         }
@@ -65,12 +62,7 @@ namespace ArchiSpace3D.Api.Dao
             var existente = await _context.Usuarios
                 .FirstOrDefaultAsync(u => u.Idusuario == usuario.Idusuario);
 
-            if (existente is null)
-            {
-                return false;
-            }
-
-            
+            if (existente is null) return false;
 
             existente.Nombre = usuario.Nombre;
             existente.Apellido = usuario.Apellido;
@@ -80,22 +72,24 @@ namespace ArchiSpace3D.Api.Dao
             existente.Numerodocumento = usuario.Numerodocumento;
 
             if (usuario.Avatarurl != null)
-            {
                 existente.Avatarurl = usuario.Avatarurl;
-            }
+
+            if (!string.IsNullOrWhiteSpace(usuario.Contrasena))
+                existente.Contrasena = usuario.Contrasena;
+
+            if (usuario.Activo.HasValue)
+                existente.Activo = usuario.Activo.Value;
 
             await _context.SaveChangesAsync();
             return true;
         }
+
         public async Task<bool> ActualizarFcmTokenAsync(int idUsuario, string token)
         {
             var existente = await _context.Usuarios
                 .FirstOrDefaultAsync(u => u.Idusuario == idUsuario);
 
-            if (existente is null)
-            {
-                return false;
-            }
+            if (existente is null) return false;
 
             existente.Fcmtoken = token;
             await _context.SaveChangesAsync();
@@ -107,16 +101,11 @@ namespace ArchiSpace3D.Api.Dao
             var existente = await _context.Usuarios
                 .FirstOrDefaultAsync(u => u.Idusuario == id);
 
-            if (existente is null)
-            {
-                return false;
-            }
+            if (existente is null) return false;
 
-            
             existente.Activo = false;
             await _context.SaveChangesAsync();
             return true;
         }
-        
     }
 }

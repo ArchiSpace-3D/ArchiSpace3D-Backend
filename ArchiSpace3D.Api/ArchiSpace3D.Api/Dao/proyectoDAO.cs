@@ -1,4 +1,3 @@
-using ArchiSpace3D.Api.Dao;
 using ArchiSpace3D.Api.Data;
 using ArchiSpace3D.Api.Models;
 using Microsoft.EntityFrameworkCore;
@@ -53,8 +52,9 @@ namespace ArchiSpace3D.Api.Dao
 
         public async Task<Proyecto> CreateAsync(Proyecto proyecto)
         {
-            proyecto.Fechacreacion = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
-            proyecto.Fechaactualizacion = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+            var ahora = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+            proyecto.Fechacreacion = ahora;
+            proyecto.Fechaactualizacion = ahora;
             _context.Proyectos.Add(proyecto);
             await _context.SaveChangesAsync();
             return proyecto;
@@ -63,10 +63,7 @@ namespace ArchiSpace3D.Api.Dao
         public async Task<bool> UpdateAsync(Proyecto proyecto)
         {
             var existente = await _context.Proyectos.FirstOrDefaultAsync(p => p.Idproyecto == proyecto.Idproyecto);
-            if (existente is null)
-            {
-                return false;
-            }
+            if (existente is null) return false;
 
             existente.Nombre = proyecto.Nombre;
             existente.Descripcion = proyecto.Descripcion;
@@ -90,34 +87,19 @@ namespace ArchiSpace3D.Api.Dao
         public async Task<bool> DeleteAsync(int id)
         {
             var existente = await _context.Proyectos.FirstOrDefaultAsync(p => p.Idproyecto == id);
-            if (existente is null)
-            {
-                return false;
-            }
+            if (existente is null) return false;
 
-            var sugerencias = _context.Sugerencias.Where(s => s.Idproyecto == id);
-            _context.Sugerencias.RemoveRange(sugerencias);
-
-            var mediciones = _context.Medicions.Where(m => m.Idproyecto == id);
-            _context.Medicions.RemoveRange(mediciones);
-
-            var espacios = _context.Espaciofisicos.Where(e => e.Idproyecto == id);
-            _context.Espaciofisicos.RemoveRange(espacios);
-
-            var notificaciones = _context.Notificacions.Where(n => n.Idproyecto == id);
-            _context.Notificacions.RemoveRange(notificaciones);
-
-            var invitaciones = _context.Invitacions.Where(i => i.Idproyecto == id);
-            _context.Invitacions.RemoveRange(invitaciones);
+            _context.Sugerencias.RemoveRange(_context.Sugerencias.Where(s => s.Idproyecto == id));
+            _context.Medicions.RemoveRange(_context.Medicions.Where(m => m.Idproyecto == id));
+            _context.Espaciofisicos.RemoveRange(_context.Espaciofisicos.Where(e => e.Idproyecto == id));
+            _context.Notificacions.RemoveRange(_context.Notificacions.Where(n => n.Idproyecto == id));
+            _context.Invitacions.RemoveRange(_context.Invitacions.Where(i => i.Idproyecto == id));
 
             var versiones = await _context.Versiondisenos.Where(v => v.Idproyecto == id).ToListAsync();
             foreach (var v in versiones)
             {
-                var elementos = _context.Elementoestructurals.Where(e => e.Idversiondiseno == v.Idversiondiseno);
-                _context.Elementoestructurals.RemoveRange(elementos);
-
-                var modelos = _context.Modeloimportados.Where(m => m.Idversiondiseno == v.Idversiondiseno);
-                _context.Modeloimportados.RemoveRange(modelos);
+                _context.Elementoestructurals.RemoveRange(_context.Elementoestructurals.Where(e => e.Idversiondiseno == v.Idversiondiseno));
+                _context.Modeloimportados.RemoveRange(_context.Modeloimportados.Where(m => m.Idversiondiseno == v.Idversiondiseno));
             }
             _context.Versiondisenos.RemoveRange(versiones);
 
@@ -131,9 +113,34 @@ namespace ArchiSpace3D.Api.Dao
             var existente = await _context.Proyectos.FirstOrDefaultAsync(p => p.Idproyecto == idProyecto);
             if (existente is null) return false;
 
-            existente.Codigosalaactiva = codigo;
-            existente.Fechaaperturasala = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
-            existente.Fechaactualizacion = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+            var codigoNorm = codigo.Trim().ToUpperInvariant();
+            var ahora = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+
+            existente.Codigosalaactiva = codigoNorm;
+            existente.Fechaaperturasala ??= ahora;
+            existente.Fechaactualizacion = ahora;
+
+            if (existente.Idarquitecto.HasValue && existente.Idarquitecto.Value > 0)
+            {
+                var invExistente = await _context.Invitacions
+                    .FirstOrDefaultAsync(i => i.Codigo.ToUpper() == codigoNorm);
+
+                if (invExistente is null)
+                {
+                    _context.Invitacions.Add(new Invitacion
+                    {
+                        Idproyecto = idProyecto,
+                        Idarquitecto = existente.Idarquitecto.Value,
+                        Codigo = codigoNorm,
+                        Fechacreacion = ahora,
+                        Usada = false
+                    });
+                }
+                else if (invExistente.Idproyecto == idProyecto && invExistente.Usada == true)
+                {
+                    invExistente.Usada = false;
+                }
+            }
 
             await _context.SaveChangesAsync();
             return true;

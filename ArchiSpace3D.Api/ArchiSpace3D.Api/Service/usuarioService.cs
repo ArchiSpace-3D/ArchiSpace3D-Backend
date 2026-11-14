@@ -17,15 +17,9 @@ namespace ArchiSpace3D.Api.Service
             _configuration = configuration;
         }
 
-        public async Task<IEnumerable<Usuario>> GetAllAsync()
-        {
-            return await _usuarioDao.GetAllAsync();
-        }
+        public async Task<IEnumerable<Usuario>> GetAllAsync() => await _usuarioDao.GetAllAsync();
 
-        public async Task<Usuario?> GetByIdAsync(int id)
-        {
-            return await _usuarioDao.GetByIdAsync(id);
-        }
+        public async Task<Usuario?> GetByIdAsync(int id) => await _usuarioDao.GetByIdAsync(id);
 
         public async Task<Usuario> RegistrarAsync(Usuario usuario)
         {
@@ -34,23 +28,12 @@ namespace ArchiSpace3D.Api.Service
                 ? null
                 : usuario.Numerodocumento.Trim();
 
-            if (string.IsNullOrWhiteSpace(usuario.Rol) ||
-                (!string.Equals(usuario.Rol, "Arquitecto", StringComparison.OrdinalIgnoreCase) &&
-                 !string.Equals(usuario.Rol, "Cliente", StringComparison.OrdinalIgnoreCase)))
-            {
-                usuario.Rol = "Cliente";
-            }
-            else
-            {
-                usuario.Rol = string.Equals(usuario.Rol, "Arquitecto", StringComparison.OrdinalIgnoreCase)
-                    ? "Arquitecto"
-                    : "Cliente";
-            }
+            usuario.Rol = string.Equals(usuario.Rol, "Arquitecto", StringComparison.OrdinalIgnoreCase)
+                ? "Arquitecto"
+                : "Cliente";
 
             if (await _usuarioDao.ExistsByEmailAsync(usuario.Email))
-            {
                 throw new InvalidOperationException("Ya existe un usuario con ese email.");
-            }
 
             if (!string.IsNullOrEmpty(usuario.Numerodocumento) &&
                 await _usuarioDao.ExistsByNumeroDocumentoAsync(usuario.Numerodocumento))
@@ -68,27 +51,14 @@ namespace ArchiSpace3D.Api.Service
         {
             var usuario = await _usuarioDao.GetByEmailAsync(email.Trim());
             if (usuario == null || usuario.Activo == false)
-            {
                 return null;
-            }
 
-            if (!BCrypt.Net.BCrypt.Verify(password, usuario.Contrasena))
-            {
-                return null;
-            }
-
-            return usuario;
+            return BCrypt.Net.BCrypt.Verify(password, usuario.Contrasena) ? usuario : null;
         }
 
-        public async Task<bool> ActualizarAsync(Usuario usuario)
-        {
-            return await _usuarioDao.UpdateAsync(usuario);
-        }
+        public async Task<bool> ActualizarAsync(Usuario usuario) => await _usuarioDao.UpdateAsync(usuario);
 
-        public async Task<bool> EliminarAsync(int id)
-        {
-            return await _usuarioDao.DeleteAsync(id);
-        }
+        public async Task<bool> EliminarAsync(int id) => await _usuarioDao.DeleteAsync(id);
 
         public async Task<string?> ValidarTokenSupabaseAsync(string accessToken)
         {
@@ -144,9 +114,7 @@ namespace ArchiSpace3D.Api.Service
                 !string.Equals(existente.Numerodocumento, nuevoDoc, StringComparison.OrdinalIgnoreCase))
             {
                 if (await _usuarioDao.ExistsByNumeroDocumentoAsync(nuevoDoc))
-                {
                     throw new InvalidOperationException("Ya existe otro usuario con ese número de documento.");
-                }
             }
 
             existente.Nombre = dto.Nombre.Trim();
@@ -159,21 +127,18 @@ namespace ArchiSpace3D.Api.Service
                 existente.Numerodocumento = nuevoDoc;
 
             if (!string.IsNullOrEmpty(dto.Avatarurl))
-            {
                 existente.Avatarurl = dto.Avatarurl;
-            }
+
+            if (!string.IsNullOrWhiteSpace(dto.Contrasena))
+                existente.Contrasena = BCrypt.Net.BCrypt.HashPassword(dto.Contrasena.Trim());
 
             if (dto.Activo.HasValue)
-            {
                 existente.Activo = dto.Activo.Value;
-            }
 
             return await _usuarioDao.UpdateAsync(existente);
         }
 
-        public async Task<bool> ActualizarFcmTokenAsync(int idUsuario, string token)
-        {
-            return await _usuarioDao.ActualizarFcmTokenAsync(idUsuario, token);
-        }
+        public async Task<bool> ActualizarFcmTokenAsync(int idUsuario, string token) =>
+            await _usuarioDao.ActualizarFcmTokenAsync(idUsuario, token);
     }
 }

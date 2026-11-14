@@ -29,6 +29,9 @@ namespace ArchiSpace3D.Api.Models
         [StringLength(1024)]
         public string? Avatarurl { get; set; }
 
+        [StringLength(255)]
+        public string? Contrasena { get; set; }
+
         public bool? Activo { get; set; }
     }
 }

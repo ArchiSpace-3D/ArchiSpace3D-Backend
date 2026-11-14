@@ -1,15 +1,10 @@
+using ArchiSpace3D.Api.Models;
 using ArchiSpace3D.Api.Service;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ArchiSpace3D.Api.Controllers
 {
-    public class LoginRequest
-    {
-        public string Email { get; set; } = null!;
-        public string Contrasena { get; set; } = null!;
-    }
-
     [ApiController]
     [Route("api/[controller]")]
     public class AuthController : ControllerBase
@@ -27,9 +22,22 @@ namespace ArchiSpace3D.Api.Controllers
         {
             try
             {
-                var (token, usuario) = await _authService.LoginAsync(request.Email, request.Contrasena);
+                var (token, usuario) = await _authService.LoginAsync(request.Email, request.ObtenerClave());
 
-                return Ok(new { token, usuario.Idusuario, usuario.Nombre, usuario.Apellido, usuario.Email, usuario.Telefono, usuario.Direccion, usuario.Tipodocumento, usuario.Numerodocumento, usuario.Avatarurl, usuario.Rol });
+                return Ok(new
+                {
+                    token,
+                    usuario.Idusuario,
+                    usuario.Nombre,
+                    usuario.Apellido,
+                    usuario.Email,
+                    usuario.Telefono,
+                    usuario.Direccion,
+                    usuario.Tipodocumento,
+                    usuario.Numerodocumento,
+                    usuario.Avatarurl,
+                    usuario.Rol
+                });
             }
             catch (InvalidOperationException ex)
             {
