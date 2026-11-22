@@ -28,7 +28,7 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpPost]
         public async Task<ActionResult<Sugerencia>> PostSugerencia(Sugerencia sugerencia)
         {
-            sugerencia.Fechacreacion = DateTime.UtcNow;
+            sugerencia.Fechacreacion = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
             sugerencia.Estado = "Pendiente";
             
             _context.Sugerencias.Add(sugerencia);
