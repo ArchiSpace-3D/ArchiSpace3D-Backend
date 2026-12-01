@@ -4,7 +4,7 @@ using System.Net.Http.Headers;
 
 namespace ArchiSpace3D.Api.Service
 {
-    public class SupabaseStorageService : SupabaseStorageServiceImpl
+    public class SupabaseStorageService : ISupabaseStorageService
     {
         private const long MaxImageBytes = 10 * 1024 * 1024; // 10 MB
 

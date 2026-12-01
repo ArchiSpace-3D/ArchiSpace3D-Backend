@@ -1,7 +1,8 @@
-using ArchiSpace3D.Api.Models;
+using ArchiSpace3D.Api.Dtos;
 using ArchiSpace3D.Api.Service;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace ArchiSpace3D.Api.Controllers
 {
@@ -9,14 +10,15 @@ namespace ArchiSpace3D.Api.Controllers
     [Route("api/[controller]")]
     public class AuthController : ControllerBase
     {
-        private readonly AuthServiceImpl _authService;
+        private readonly IAuthService _authService;
 
-        public AuthController(AuthServiceImpl authService)
+        public AuthController(IAuthService authService)
         {
             _authService = authService;
         }
 
         [AllowAnonymous]
+        [EnableRateLimiting("auth")]
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
@@ -24,19 +26,19 @@ namespace ArchiSpace3D.Api.Controllers
             {
                 var (token, usuario) = await _authService.LoginAsync(request.Email, request.ObtenerClave());
 
-                return Ok(new
+                return Ok(new LoginResponse
                 {
-                    token,
-                    usuario.Idusuario,
-                    usuario.Nombre,
-                    usuario.Apellido,
-                    usuario.Email,
-                    usuario.Telefono,
-                    usuario.Direccion,
-                    usuario.Tipodocumento,
-                    usuario.Numerodocumento,
-                    usuario.Avatarurl,
-                    usuario.Rol
+                    Token = token,
+                    Idusuario = usuario.Idusuario,
+                    Nombre = usuario.Nombre,
+                    Apellido = usuario.Apellido,
+                    Email = usuario.Email,
+                    Rol = usuario.Rol,
+                    Telefono = usuario.Telefono,
+                    Direccion = usuario.Direccion,
+                    Tipodocumento = usuario.Tipodocumento,
+                    Numerodocumento = usuario.Numerodocumento,
+                    Avatarurl = usuario.Avatarurl
                 });
             }
             catch (InvalidOperationException ex)

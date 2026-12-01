@@ -13,7 +13,7 @@ namespace ArchiSpace3D.Api.Controllers
         protected string RolActual => User.GetRol();
         protected bool EsArquitecto => string.Equals(RolActual, "Arquitecto", StringComparison.OrdinalIgnoreCase);
 
-        protected async Task<IActionResult?> ValidarPertenenciaProyectoAsync(proyectoServiceImpl proyectoService, int idProyecto)
+        protected async Task<IActionResult?> ValidarPertenenciaProyectoAsync(IProyectoService proyectoService, int idProyecto)
         {
             var acceso = await proyectoService.TieneAccesoAsync(idProyecto, IdUsuarioActual, RolActual);
             if (acceso is null) return NotFound($"El proyecto {idProyecto} no existe.");
@@ -21,8 +21,8 @@ namespace ArchiSpace3D.Api.Controllers
         }
 
         protected async Task<IActionResult?> ValidarPertenenciaPorVersionAsync(
-            versionDiseñoServiceImpl versionService,
-            proyectoServiceImpl proyectoService,
+            IVersionDisenoService versionService,
+            IProyectoService proyectoService,
             int idVersionDiseno)
         {
             var version = await versionService.GetByIdAsync(idVersionDiseno);
@@ -30,7 +30,7 @@ namespace ArchiSpace3D.Api.Controllers
             return await ValidarPertenenciaProyectoAsync(proyectoService, version.Idproyecto);
         }
 
-        protected async Task<HashSet<int>> ObtenerIdsProyectosUsuarioAsync(proyectoServiceImpl proyectoService)
+        protected async Task<HashSet<int>> ObtenerIdsProyectosUsuarioAsync(IProyectoService proyectoService)
         {
             var proyectos = EsArquitecto
                 ? await proyectoService.GetByArquitectoAsync(IdUsuarioActual)

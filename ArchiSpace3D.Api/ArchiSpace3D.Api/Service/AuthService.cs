@@ -1,15 +1,15 @@
-﻿using ArchiSpace3D.Api.Dao;
+using ArchiSpace3D.Api.Dao;
 using ArchiSpace3D.Api.Models;
 using ArchiSpace3D.Api.Util;
 
 namespace ArchiSpace3D.Api.Service
 {
-    public class AuthService : AuthServiceImpl
+    public class AuthService : IAuthService
     {
-        private readonly usuarioDAOImpl _usuarioDao;
+        private readonly IUsuarioDao _usuarioDao;
         private readonly JwtTokenGenerator _tokenGenerator;
 
-        public AuthService(usuarioDAOImpl usuarioDao, JwtTokenGenerator tokenGenerator)
+        public AuthService(IUsuarioDao usuarioDao, JwtTokenGenerator tokenGenerator)
         {
             _usuarioDao = usuarioDao;
             _tokenGenerator = tokenGenerator;
@@ -17,19 +17,12 @@ namespace ArchiSpace3D.Api.Service
 
         public async Task<(string Token, Usuario Usuario)> LoginAsync(string email, string contrasena)
         {
-            var usuario = await _usuarioDao.GetByEmailAsync(email);
-
-            
-            
+            var usuario = await _usuarioDao.GetByEmailAsync(email.Trim());
             if (usuario is null || !BCrypt.Net.BCrypt.Verify(contrasena, usuario.Contrasena))
-            {
                 throw new InvalidOperationException("Email o contraseña incorrectos.");
-            }
 
             if (usuario.Activo == false)
-            {
                 throw new InvalidOperationException("Este usuario está inactivo.");
-            }
 
             var token = _tokenGenerator.GenerarToken(usuario);
             return (token, usuario);
