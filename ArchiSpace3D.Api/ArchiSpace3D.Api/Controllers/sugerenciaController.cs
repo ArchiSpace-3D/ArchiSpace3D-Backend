@@ -10,11 +10,16 @@ namespace ArchiSpace3D.Api.Controllers
     {
         private readonly sugerenciaServiceImpl _service;
         private readonly proyectoServiceImpl _proyectoService;
+        private readonly SupabaseStorageServiceImpl _storageService;
 
-        public SugerenciaController(sugerenciaServiceImpl service, proyectoServiceImpl proyectoService)
+        public SugerenciaController(
+            sugerenciaServiceImpl service,
+            proyectoServiceImpl proyectoService,
+            SupabaseStorageServiceImpl storageService)
         {
             _service = service;
             _proyectoService = proyectoService;
+            _storageService = storageService;
         }
 
         [HttpGet("proyecto/{idProyecto}")]
@@ -33,13 +38,29 @@ namespace ArchiSpace3D.Api.Controllers
             var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, sugerencia.Idproyecto);
             if (noPertenece is not null) return noPertenece;
 
-            if (sugerencia.Idusuario <= 0)
-            {
-                sugerencia.Idusuario = IdUsuarioActual;
-            }
-
+            sugerencia.Idusuario = IdUsuarioActual;
             var creada = await _service.CrearAsync(sugerencia);
             return CreatedAtAction(nameof(GetSugerenciasByProyecto), new { idProyecto = creada.Idproyecto }, creada);
+        }
+
+        [HttpPost("{id}/imagen")]
+        public async Task<IActionResult> UploadImagen(int id, IFormFile file)
+        {
+            var sugerencia = await _service.GetByIdAsync(id);
+            if (sugerencia is null) return NotFound("La sugerencia no existe.");
+
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, sugerencia.Idproyecto);
+            if (noPertenece is not null) return noPertenece;
+
+            if (!EsArquitecto && sugerencia.Idusuario != IdUsuarioActual)
+                return Forbid();
+
+            var (success, urlOrError) = await _storageService.SubirImagenAsync("proyectos", "sugerencia", id, file);
+            if (!success)
+                return BadRequest(urlOrError);
+
+            await _service.ActualizarImagenAsync(id, urlOrError);
+            return Ok(new { url = urlOrError });
         }
 
         [Authorize(Roles = "Arquitecto")]
@@ -61,6 +82,9 @@ namespace ArchiSpace3D.Api.Controllers
         {
             var sugerencia = await _service.GetByIdAsync(id);
             if (sugerencia is null) return NotFound();
+
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, sugerencia.Idproyecto);
+            if (noPertenece is not null) return noPertenece;
 
             if (!EsArquitecto && sugerencia.Idusuario != IdUsuarioActual)
                 return Forbid();

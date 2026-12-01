@@ -1,26 +1,30 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
 
 namespace ArchiSpace3D.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Roles = "Arquitecto")]
     public class DiagController : ControllerBase
     {
-        private readonly IConfiguration _config;
-        public DiagController(IConfiguration config) { _config = config; }
+        private readonly IWebHostEnvironment _env;
+
+        public DiagController(IWebHostEnvironment env)
+        {
+            _env = env;
+        }
 
         [HttpGet]
         public IActionResult Get()
         {
-            var conn = _config.GetConnectionString("DefaultConnection") ?? string.Empty;
-            var preview = conn.Length > 20 ? conn[..20] + "..." : "(configured)";
+            if (!_env.IsDevelopment())
+                return NotFound();
+
             return Ok(new
             {
-                ConnString = preview,
-                Env = _config["ASPNETCORE_ENVIRONMENT"]
+                Status = "ok",
+                Env = _env.EnvironmentName
             });
         }
     }

@@ -33,8 +33,11 @@ namespace ArchiSpace3D.Api.Util
                 titulo character varying(255) NOT NULL,
                 descripcion text NOT NULL,
                 estado character varying(50) DEFAULT 'Pendiente',
+                imagenurl character varying(1024),
                 fechacreacion timestamp without time zone DEFAULT CURRENT_TIMESTAMP
             );
+
+            ALTER TABLE public.sugerencia ADD COLUMN IF NOT EXISTS imagenurl character varying(1024);
 
             INSERT INTO public.invitacion (idproyecto, idarquitecto, codigo, fechacreacion, usada)
             SELECT p.idproyecto, p.idarquitecto, UPPER(TRIM(p.codigosalaactiva)), COALESCE(p.fechaaperturasala, CURRENT_TIMESTAMP), false

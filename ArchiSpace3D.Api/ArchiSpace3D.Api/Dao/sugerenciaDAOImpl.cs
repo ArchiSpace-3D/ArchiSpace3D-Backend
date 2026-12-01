@@ -8,6 +8,7 @@ namespace ArchiSpace3D.Api.Dao
         Task<Sugerencia?> GetByIdAsync(int id);
         Task<Sugerencia> CreateAsync(Sugerencia sugerencia);
         Task<Sugerencia?> UpdateEstadoAsync(int id, string estado);
+        Task<Sugerencia?> UpdateImagenAsync(int id, string imagenUrl);
         Task<bool> DeleteAsync(int id);
     }
 }

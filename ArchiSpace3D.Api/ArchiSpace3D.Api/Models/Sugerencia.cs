@@ -30,6 +30,10 @@ public partial class Sugerencia
     [StringLength(50)]
     public string? Estado { get; set; }
 
+    [Column("imagenurl")]
+    [StringLength(1024)]
+    public string? Imagenurl { get; set; }
+
     [Column("fechacreacion", TypeName = "timestamp without time zone")]
     public DateTime? Fechacreacion { get; set; }
 

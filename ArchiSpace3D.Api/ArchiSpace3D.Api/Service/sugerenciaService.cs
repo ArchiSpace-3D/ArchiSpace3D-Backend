@@ -50,6 +50,12 @@ namespace ArchiSpace3D.Api.Service
             return true;
         }
 
+        public async Task<bool> ActualizarImagenAsync(int id, string imagenUrl)
+        {
+            var actualizada = await _dao.UpdateImagenAsync(id, imagenUrl);
+            return actualizada is not null;
+        }
+
         public Task<bool> EliminarAsync(int id) =>
             _dao.DeleteAsync(id);
     }

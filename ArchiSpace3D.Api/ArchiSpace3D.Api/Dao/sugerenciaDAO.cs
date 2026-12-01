@@ -49,6 +49,16 @@ namespace ArchiSpace3D.Api.Dao
             return existente;
         }
 
+        public async Task<Sugerencia?> UpdateImagenAsync(int id, string imagenUrl)
+        {
+            var existente = await _context.Sugerencias.FirstOrDefaultAsync(s => s.Idsugerencia == id);
+            if (existente is null) return null;
+
+            existente.Imagenurl = imagenUrl;
+            await _context.SaveChangesAsync();
+            return existente;
+        }
+
         public async Task<bool> DeleteAsync(int id)
         {
             var existente = await _context.Sugerencias.FirstOrDefaultAsync(s => s.Idsugerencia == id);

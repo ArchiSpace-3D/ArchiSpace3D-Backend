@@ -59,11 +59,7 @@ namespace ArchiSpace3D.Api.Controllers
         {
             try
             {
-                if (proyecto.Idarquitecto == null || proyecto.Idarquitecto <= 0)
-                {
-                    proyecto.Idarquitecto = IdUsuarioActual;
-                }
-
+                proyecto.Idarquitecto = IdUsuarioActual;
                 var creado = await _proyectoService.CrearAsync(proyecto);
                 return CreatedAtAction(nameof(GetById), new { id = creado.Idproyecto }, creado);
             }
@@ -124,7 +120,7 @@ namespace ArchiSpace3D.Api.Controllers
 
             var (success, urlOrError) = await _storageService.SubirImagenAsync("proyectos", "proyecto", id, file);
             if (!success)
-                return StatusCode(500, urlOrError);
+                return BadRequest(urlOrError);
 
             await _proyectoService.ActualizarImagenAsync(id, urlOrError);
             return Ok(new { url = urlOrError });

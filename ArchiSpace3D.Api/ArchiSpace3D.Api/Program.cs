@@ -126,8 +126,24 @@ var app = builder.Build();
 
 await DatabaseInitializer.EnsureSchemaAsync(app.Services);
 
-app.UseSwagger();
-app.UseSwaggerUI();
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsJsonAsync(new
+        {
+            message = "Ocurrió un error interno en el servidor."
+        });
+    });
+});
+
+if (app.Environment.IsDevelopment() || builder.Configuration.GetValue("EnableSwagger", false))
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
 app.UseHttpsRedirection();
 app.UseCors("AllowAll");

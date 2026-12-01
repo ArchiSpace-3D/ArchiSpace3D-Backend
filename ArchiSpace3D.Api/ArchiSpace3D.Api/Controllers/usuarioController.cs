@@ -10,15 +10,18 @@ namespace ArchiSpace3D.Api.Controllers
     public class usuarioController : ArchiControllerBase
     {
         private readonly usuarioServiceImpl _usuarioService;
+        private readonly proyectoServiceImpl _proyectoService;
         private readonly JwtTokenGenerator _jwtGenerator;
         private readonly SupabaseStorageServiceImpl _storageService;
 
         public usuarioController(
             usuarioServiceImpl usuarioService,
+            proyectoServiceImpl proyectoService,
             JwtTokenGenerator jwtGenerator,
             SupabaseStorageServiceImpl storageService)
         {
             _usuarioService = usuarioService;
+            _proyectoService = proyectoService;
             _jwtGenerator = jwtGenerator;
             _storageService = storageService;
         }
@@ -46,16 +49,41 @@ namespace ArchiSpace3D.Api.Controllers
             Avatarurl = usuario.Avatarurl
         };
 
+        private async Task<HashSet<int>> ObtenerIdsPermitidosClienteAsync()
+        {
+            var proyectos = await _proyectoService.GetByClienteAsync(IdUsuarioActual);
+            var ids = proyectos
+                .Where(p => p.Idarquitecto.HasValue && p.Idarquitecto.Value > 0)
+                .Select(p => p.Idarquitecto!.Value)
+                .ToHashSet();
+            ids.Add(IdUsuarioActual);
+            return ids;
+        }
+
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
             var usuarios = await _usuarioService.GetAllAsync();
+
+            if (!EsArquitecto)
+            {
+                var permitidos = await ObtenerIdsPermitidosClienteAsync();
+                usuarios = usuarios.Where(u => permitidos.Contains(u.Idusuario));
+            }
+
             return Ok(usuarios.Select(SanitizarUsuario));
         }
 
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(int id)
         {
+            if (!EsArquitecto && id != IdUsuarioActual)
+            {
+                var permitidos = await ObtenerIdsPermitidosClienteAsync();
+                if (!permitidos.Contains(id))
+                    return Forbid();
+            }
+
             var usuario = await _usuarioService.GetByIdAsync(id);
             return usuario is null ? NotFound() : Ok(SanitizarUsuario(usuario));
         }
@@ -140,7 +168,7 @@ namespace ArchiSpace3D.Api.Controllers
 
             var (success, urlOrError) = await _storageService.SubirImagenAsync("avatars", "avatar", id, file);
             if (!success)
-                return StatusCode(500, urlOrError);
+                return BadRequest(urlOrError);
 
             user.Avatarurl = urlOrError;
             await _usuarioService.ActualizarAsync(user);
@@ -168,6 +196,9 @@ namespace ArchiSpace3D.Api.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Eliminar(int id)
         {
+            if (id == IdUsuarioActual)
+                return BadRequest("No puedes eliminar tu propia cuenta.");
+
             var eliminado = await _usuarioService.EliminarAsync(id);
             return eliminado ? NoContent() : NotFound();
         }
