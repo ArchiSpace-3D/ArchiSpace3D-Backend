@@ -1,4 +1,5 @@
 using ArchiSpace3D.Api.Dao;
+using ArchiSpace3D.Api.Dtos;
 using ArchiSpace3D.Api.Models;
 
 namespace ArchiSpace3D.Api.Service
@@ -75,5 +76,24 @@ namespace ArchiSpace3D.Api.Service
 
         public Task<bool> ActualizarImagenAsync(int idProyecto, string imagenUrl) =>
             _proyectoDao.ActualizarImagenAsync(idProyecto, imagenUrl);
+
+        public async Task<Versiondiseno> GuardarPlanoAsync(int idProyecto, string planJson)
+        {
+            var nuevaVersion = await _proyectoDao.GuardarPlanoAtomicoAsync(idProyecto, planJson);
+            try
+            {
+                await _notificacionService.NotificarCambioAsync(
+                    idProyecto,
+                    "version_creada",
+                    $"El arquitecto guardó la versión {nuevaVersion.Numeroversion} del plano.",
+                    nuevaVersion.Idversiondiseno);
+            }
+            catch { }
+
+            return nuevaVersion;
+        }
+
+        public Task<List<ProyectoResumenDto>> GetResumenByUsuarioAsync(int idUsuario, bool esArquitecto) =>
+            _proyectoDao.GetResumenByUsuarioAsync(idUsuario, esArquitecto);
     }
 }

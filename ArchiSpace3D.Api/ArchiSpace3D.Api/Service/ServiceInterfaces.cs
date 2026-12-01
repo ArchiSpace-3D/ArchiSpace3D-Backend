@@ -35,6 +35,8 @@ namespace ArchiSpace3D.Api.Service
         Task<bool?> TieneAccesoAsync(int idProyecto, int idUsuario, string rol);
         Task<(bool Success, string Codigo)> ActivarSalaAsync(int idProyecto);
         Task<bool> ActualizarImagenAsync(int idProyecto, string imagenUrl);
+        Task<Versiondiseno> GuardarPlanoAsync(int idProyecto, string planJson);
+        Task<List<ProyectoResumenDto>> GetResumenByUsuarioAsync(int idUsuario, bool esArquitecto);
     }
 
     public interface ISugerenciaService
@@ -90,6 +92,7 @@ namespace ArchiSpace3D.Api.Service
         Task<IEnumerable<Notificacion>> GetNoLeidasByProyectoAsync(int idProyecto);
         Task<Notificacion> CrearAsync(Notificacion notificacion);
         Task<bool> MarcarComoLeidaAsync(int id);
+        Task<int> MarcarTodasComoLeidasAsync(IEnumerable<int> idsProyectos);
         Task<bool> EliminarAsync(int id);
         Task NotificarCambioAsync(int idProyecto, string tipo, string mensaje, int? idVersionDiseno = null);
     }

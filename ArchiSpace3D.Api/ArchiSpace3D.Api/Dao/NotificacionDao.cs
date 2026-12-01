@@ -65,6 +65,22 @@ namespace ArchiSpace3D.Api.Dao
             return true;
         }
 
+        public async Task<int> MarcarTodasComoLeidasAsync(IEnumerable<int> idsProyectos)
+        {
+            var ids = idsProyectos.Distinct().ToList();
+            if (ids.Count == 0) return 0;
+
+            var noLeidas = await _context.Notificacions
+                .Where(n => ids.Contains(n.Idproyecto) && n.Leida != true)
+                .ToListAsync();
+
+            if (noLeidas.Count == 0) return 0;
+
+            foreach (var n in noLeidas) n.Leida = true;
+            await _context.SaveChangesAsync();
+            return noLeidas.Count;
+        }
+
         public async Task<bool> DeleteAsync(int id)
         {
             var existente = await _context.Notificacions.FirstOrDefaultAsync(n => n.Idnotificacion == id);

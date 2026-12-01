@@ -90,6 +90,14 @@ namespace ArchiSpace3D.Api.Controllers
             return CreatedAtAction(nameof(GetById), new { id = creada.Idnotificacion }, creada);
         }
 
+        [HttpPut("leer-todas")]
+        public async Task<IActionResult> MarcarTodasComoLeidas()
+        {
+            var ids = await ObtenerIdsProyectosUsuarioAsync(_proyectoService);
+            int actualizadas = await _service.MarcarTodasComoLeidasAsync(ids);
+            return Ok(new { actualizadas });
+        }
+
         [HttpPut("{id}/leer")]
         public async Task<IActionResult> MarcarComoLeida(int id)
         {

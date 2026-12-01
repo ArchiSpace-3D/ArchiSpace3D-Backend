@@ -218,6 +218,11 @@ namespace ArchiSpace3D.Api.Controllers
             if (id == IdUsuarioActual)
                 return BadRequest("No puedes eliminar tu propia cuenta.");
 
+            var objetivo = await _usuarioService.GetByIdAsync(id);
+            if (objetivo is null) return NotFound();
+            if (string.Equals(objetivo.Rol, "Arquitecto", StringComparison.OrdinalIgnoreCase))
+                return Forbid();
+
             var eliminado = await _usuarioService.EliminarAsync(id);
             return eliminado ? NoContent() : NotFound();
         }

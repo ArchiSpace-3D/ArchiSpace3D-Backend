@@ -1,3 +1,4 @@
+using ArchiSpace3D.Api.Dtos;
 using ArchiSpace3D.Api.Models;
 
 namespace ArchiSpace3D.Api.Dao
@@ -27,6 +28,8 @@ namespace ArchiSpace3D.Api.Dao
         Task<bool> DeleteAsync(int id);
         Task<bool> ActivarSalaAsync(int idProyecto, string codigo);
         Task<bool> ActualizarImagenAsync(int idProyecto, string imagenUrl);
+        Task<Versiondiseno> GuardarPlanoAtomicoAsync(int idProyecto, string planJson);
+        Task<List<ProyectoResumenDto>> GetResumenByUsuarioAsync(int idUsuario, bool esArquitecto);
     }
 
     public interface ISugerenciaDao
@@ -84,6 +87,7 @@ namespace ArchiSpace3D.Api.Dao
         Task<IEnumerable<Notificacion>> GetNoLeidasByProyectoAsync(int idProyecto);
         Task<Notificacion> CreateAsync(Notificacion notificacion);
         Task<bool> MarcarComoLeidaAsync(int id);
+        Task<int> MarcarTodasComoLeidasAsync(IEnumerable<int> idsProyectos);
         Task<bool> DeleteAsync(int id);
     }
 

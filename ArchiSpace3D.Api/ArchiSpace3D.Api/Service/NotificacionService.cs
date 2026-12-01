@@ -50,6 +50,9 @@ namespace ArchiSpace3D.Api.Service
 
         public Task<bool> MarcarComoLeidaAsync(int id) => _dao.MarcarComoLeidaAsync(id);
 
+        public Task<int> MarcarTodasComoLeidasAsync(IEnumerable<int> idsProyectos) =>
+            _dao.MarcarTodasComoLeidasAsync(idsProyectos);
+
         public Task<bool> EliminarAsync(int id) => _dao.DeleteAsync(id);
 
         public Task NotificarCambioAsync(int idProyecto, string tipo, string mensaje, int? idVersionDiseno = null)
@@ -70,13 +73,17 @@ namespace ArchiSpace3D.Api.Service
         private async Task EmpujarPushAsync(Notificacion notificacion)
         {
             var proyecto = await _proyectoDao.GetByIdAsync(notificacion.Idproyecto);
-            if (proyecto is null || proyecto.Idcliente == null) return;
+            if (proyecto is null) return;
 
-            var cliente = await _usuarioDao.GetByIdAsync(proyecto.Idcliente.Value);
-            if (cliente is null || string.IsNullOrEmpty(cliente.Fcmtoken)) return;
+            bool esEventoParaArquitecto = string.Equals(notificacion.Tipo, "nueva_sugerencia", StringComparison.OrdinalIgnoreCase);
+            int? idDestinatario = esEventoParaArquitecto ? proyecto.Idarquitecto : proyecto.Idcliente;
+            if (!idDestinatario.HasValue || idDestinatario.Value <= 0) return;
+
+            var destinatario = await _usuarioDao.GetByIdAsync(idDestinatario.Value);
+            if (destinatario is null || string.IsNullOrEmpty(destinatario.Fcmtoken)) return;
 
             await _pushService.EnviarNotificacionAsync(
-                cliente.Fcmtoken,
+                destinatario.Fcmtoken,
                 titulo: proyecto.Nombre,
                 cuerpo: notificacion.Mensaje,
                 data: new Dictionary<string, string>

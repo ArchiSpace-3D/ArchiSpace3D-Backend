@@ -53,4 +53,30 @@ namespace ArchiSpace3D.Api.Dtos
         [StringLength(1024)]
         public string? Imagenurl { get; set; }
     }
+
+    public class GuardarPlanoRequest
+    {
+        [Required(ErrorMessage = "El contenido JSON del plano es obligatorio.")]
+        public string Puntosreferencia { get; set; } = string.Empty;
+    }
+
+    public class ProyectoResumenDto
+    {
+        public int Idproyecto { get; set; }
+        public int? Idarquitecto { get; set; }
+        public int? Idcliente { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+        public string? Descripcion { get; set; }
+        public string? Ubicacion { get; set; }
+        public string? Estado { get; set; }
+        public decimal? Presupuesto { get; set; }
+        public string? Codigosalaactiva { get; set; }
+        public DateTime? Fechaaperturasala { get; set; }
+        public DateTime? Fechacreacion { get; set; }
+        public string? Imagenurl { get; set; }
+        public int MedicionesCount { get; set; }
+        public int SugerenciasCount { get; set; }
+        public int SugerenciasPendientes { get; set; }
+        public int SugerenciasAprobadas { get; set; }
+    }
 }

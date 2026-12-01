@@ -24,6 +24,10 @@ namespace ArchiSpace3D.Api.Controllers
                 ? Ok(await _proyectoService.GetByArquitectoAsync(IdUsuarioActual))
                 : Ok(await _proyectoService.GetByClienteAsync(IdUsuarioActual));
 
+        [HttpGet("resumen")]
+        public async Task<IActionResult> GetResumen() =>
+            Ok(await _proyectoService.GetResumenByUsuarioAsync(IdUsuarioActual, EsArquitecto));
+
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(int id)
         {
@@ -146,6 +150,22 @@ namespace ArchiSpace3D.Api.Controllers
 
             await _proyectoService.ActualizarImagenAsync(id, urlOrError);
             return Ok(new { url = urlOrError });
+        }
+
+        [Authorize(Roles = "Arquitecto")]
+        [HttpPost("{id}/plano")]
+        public async Task<IActionResult> GuardarPlano(int id, [FromBody] GuardarPlanoRequest dto)
+        {
+            var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, id);
+            if (noPertenece is not null) return noPertenece;
+
+            var version = await _proyectoService.GuardarPlanoAsync(id, dto.Puntosreferencia);
+            return Ok(new
+            {
+                idversiondiseno = version.Idversiondiseno,
+                numeroversion = version.Numeroversion,
+                fechacreacion = version.Fechacreacion
+            });
         }
     }
 }

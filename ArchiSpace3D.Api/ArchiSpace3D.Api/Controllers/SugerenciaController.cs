@@ -72,12 +72,17 @@ namespace ArchiSpace3D.Api.Controllers
             return Ok(new { url = urlOrError });
         }
 
+        private static readonly HashSet<string> EstadosPermitidos = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Pendiente", "En revisión", "Aprobada", "Rechazada"
+        };
+
         [Authorize(Roles = "Arquitecto")]
         [HttpPut("{id}/estado")]
         public async Task<IActionResult> UpdateEstado(int id, [FromBody] string estado)
         {
-            if (string.IsNullOrWhiteSpace(estado))
-                return BadRequest("El estado es obligatorio.");
+            if (string.IsNullOrWhiteSpace(estado) || !EstadosPermitidos.Contains(estado.Trim()))
+                return BadRequest("Estado no válido. Usa: Pendiente, En revisión, Aprobada o Rechazada.");
 
             var sugerencia = await _service.GetByIdAsync(id);
             if (sugerencia is null) return NotFound();
