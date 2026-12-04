@@ -159,6 +159,15 @@ namespace ArchiSpace3D.Api.Controllers
             var noPertenece = await ValidarPertenenciaProyectoAsync(_proyectoService, id);
             if (noPertenece is not null) return noPertenece;
 
+            try
+            {
+                using var _ = System.Text.Json.JsonDocument.Parse(dto.Puntosreferencia);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return BadRequest("El contenido del plano no tiene un formato JSON válido.");
+            }
+
             var version = await _proyectoService.GuardarPlanoAsync(id, dto.Puntosreferencia);
             return Ok(new
             {

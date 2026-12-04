@@ -65,26 +65,33 @@ namespace ArchiSpace3D.Api.Dao
 
         public async Task<bool> DeleteAsync(int id)
         {
-            var existente = await _context.Proyectos.FirstOrDefaultAsync(p => p.Idproyecto == id);
-            if (existente is null) return false;
+            bool existe = await _context.Proyectos.AsNoTracking().AnyAsync(p => p.Idproyecto == id);
+            if (!existe) return false;
 
-            _context.Sugerencias.RemoveRange(_context.Sugerencias.Where(s => s.Idproyecto == id));
-            _context.Medicions.RemoveRange(_context.Medicions.Where(m => m.Idproyecto == id));
-            _context.Espaciofisicos.RemoveRange(_context.Espaciofisicos.Where(e => e.Idproyecto == id));
-            _context.Notificacions.RemoveRange(_context.Notificacions.Where(n => n.Idproyecto == id));
-            _context.Invitacions.RemoveRange(_context.Invitacions.Where(i => i.Idproyecto == id));
+            await using var tx = await _context.Database.BeginTransactionAsync();
 
-            var versiones = await _context.Versiondisenos.Where(v => v.Idproyecto == id).ToListAsync();
-            var idsVersiones = versiones.Select(v => v.Idversiondiseno).ToList();
+            var idsVersiones = await _context.Versiondisenos
+                .AsNoTracking()
+                .Where(v => v.Idproyecto == id)
+                .Select(v => v.Idversiondiseno)
+                .ToListAsync();
+
             if (idsVersiones.Count > 0)
             {
-                _context.Elementoestructurals.RemoveRange(_context.Elementoestructurals.Where(e => idsVersiones.Contains(e.Idversiondiseno)));
-                _context.Modeloimportados.RemoveRange(_context.Modeloimportados.Where(m => idsVersiones.Contains(m.Idversiondiseno)));
+                await _context.Elementoestructurals.Where(e => idsVersiones.Contains(e.Idversiondiseno)).ExecuteDeleteAsync();
+                await _context.Modeloimportados.Where(m => idsVersiones.Contains(m.Idversiondiseno)).ExecuteDeleteAsync();
+                await _context.Notificacions.Where(n => n.Idversiondiseno.HasValue && idsVersiones.Contains(n.Idversiondiseno.Value)).ExecuteDeleteAsync();
             }
-            _context.Versiondisenos.RemoveRange(versiones);
 
-            _context.Proyectos.Remove(existente);
-            await _context.SaveChangesAsync();
+            await _context.Notificacions.Where(n => n.Idproyecto == id).ExecuteDeleteAsync();
+            await _context.Sugerencias.Where(s => s.Idproyecto == id).ExecuteDeleteAsync();
+            await _context.Medicions.Where(m => m.Idproyecto == id).ExecuteDeleteAsync();
+            await _context.Espaciofisicos.Where(e => e.Idproyecto == id).ExecuteDeleteAsync();
+            await _context.Invitacions.Where(i => i.Idproyecto == id).ExecuteDeleteAsync();
+            await _context.Versiondisenos.Where(v => v.Idproyecto == id).ExecuteDeleteAsync();
+            await _context.Proyectos.Where(p => p.Idproyecto == id).ExecuteDeleteAsync();
+
+            await tx.CommitAsync();
             return true;
         }
 
